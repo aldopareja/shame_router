@@ -89,21 +89,35 @@ async def run_limited(fn, items, limit):
     await asyncio.gather(*(worker() for _ in range(limit)))
 
 
-async def get_json(url: str) -> tuple[int, object] | None:
-    """GET url within PROBE_TIMEOUT: (status, its JSON, or None if the body isn't JSON), or None when nothing answers
-    in HTTP."""
+async def get_json(url: str) -> tuple[int, object, str | None] | None:
+    """GET url within PROBE_TIMEOUT: (status, its JSON or None if the body isn't JSON, its Server header or None), or
+    None when nothing answers in HTTP."""
     try:
         answer = await CLIENT.get(url)
     except httpx.HTTPError:
         return None
     try:
-        return answer.status_code, answer.json()
+        body = answer.json()
     except ValueError:
-        return answer.status_code, None
+        body = None
+    return answer.status_code, body, answer.headers.get("server")
+
+
+async def is_engine(url: str, port: int, owned_by: str, server: str | None) -> bool:
+    """Whether url is the engine itself, not a proxy or router passing an engine's /v1/models on. Each kind shows it
+    its own way: vLLM's Python server runs under uvicorn; vLLM's Rust frontend sends no Server header and names itself
+    in /version; SGLang reports its own port in /get_server_info, where a forwarder reports its backend's."""
+    if owned_by == "vllm":
+        return server == "uvicorn"
+    if owned_by == "vllm-frontend-rs":
+        version = (await get_json(f"{url}/version") or (0, None, None))[1]
+        return server is None and isinstance(version, dict) and "rust_frontend_version" in version
+    info = (await get_json(f"{url}/get_server_info") or (0, None, None))[1]
+    return isinstance(info, dict) and info.get("port") == port
 
 
 async def server_url(ip: str, port: int) -> str | None:
-    """http://HOST:port if it lists a model served by vLLM or SGLang and isn't a router, else None. It connects first,
+    """http://HOST:port if it lists a model served by vLLM or SGLang and is the engine, else None. It connects first,
     so a closed port costs one refused connection. A port that answers HTTP but isn't a server is logged, so a miss can
     be explained; one that doesn't speak HTTP isn't, since that's most open ports (NCCL, ZMQ, ...)."""
     try:
@@ -122,9 +136,8 @@ async def server_url(ip: str, port: int) -> str | None:
     if owned_by not in ENGINES:
         log("not_server", url, models=models[0], owned_by=owned_by)
         return None
-    workers = await get_json(f"{url}/workers")    # a router passes its engines' owned_by on; smg lists its workers
-    if workers and workers[0] == 200 and isinstance(workers[1], dict) and "workers" in workers[1]:
-        log("router", url)
+    if not await is_engine(url, port, owned_by, models[2]):
+        log("not_engine", url, owned_by=owned_by, server=models[2])
         return None
     return url
 
