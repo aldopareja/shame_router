@@ -1,5 +1,6 @@
 # normalized name<TAB>regex (matches the served id or the checkpoint path, case-insensitive; first match wins)
 deepseek-v4-pro-fp8	(^|[/_-])deepseek[-_.]?v4[-_.]?pro[-_.]?fp8(?=$|/)
+deepseek-v4.1-flash-1214	(^|[/_-])(deepseek[-_.]?v4[-_.]?1[-_.]?flash|deepseek[-_]?41|dsv?41([-_.]flash)?)[-_.]1214([-_.][0-9a-f]{8})?(?=$|/)
 deepseek-v4.1-flash-1017	(^|[/_-])(deepseek[-_.]?v4[-_.]?1[-_.]?flash([-_.]1017)?([-_.][0-9a-f]{8})?|deepseek[-_]?41|dsv?41([-_.]flash)?)(?=$|/)
 glm-5.3-flash-fp8	(^|[/_-])(glm[-_.]?5[-_.]?3[-_.]?flash[-_.]?fp8|glm53[-_]?flash[-_]?fp8)(?=$|/)
 glm-5.3-flash	(^|[/_-])(glm[-_.]?5[-_.]?3[-_.]?flash|glm53[-_]?flash)(?=$|/)
