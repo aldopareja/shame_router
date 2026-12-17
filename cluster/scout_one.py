@@ -180,13 +180,15 @@ async def sweep(state: State):
 async def main():
     state = State()
     while True:
-        reap(state)
-        if due(state):
-            try:
+        try:
+            reap(state)
+            if due(state):
                 await sweep(state)
-            except socket.gaierror:               # Slurm knows HOST but DNS doesn't: nothing to reach it by
-                log("unresolvable")
-        await asyncio.sleep(ROUND)
+        except Exception as error:                # any failed round (squeue down, DNS, a file read): log it, try again
+            log("round_failed", error=f"{type(error).__name__}: {error}",
+                stderr=(getattr(error, "stderr", None) or "").strip()[:500])
+        finally:
+            await asyncio.sleep(ROUND)
 
 
 if __name__ == "__main__":
